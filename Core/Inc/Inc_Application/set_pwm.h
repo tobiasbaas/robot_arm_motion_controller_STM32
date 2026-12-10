@@ -7,7 +7,7 @@
 
 namespace pwm_const{
     constexpr int32_t DUTY_LIMIT = 100; // subtracted from the maximum value (ARR) of the PWM to get a maximum duty of < 1
-    constexpr float FOC_MAX_VOLTAGE_FACTOR = 0.8f;
+    constexpr float FOC_MAX_VOLTAGE_FACTOR = 0.8f;    
 };
 
 extern TIM_HandleTypeDef htim1;

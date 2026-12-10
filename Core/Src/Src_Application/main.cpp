@@ -94,7 +94,7 @@ void SystemClock_Config(void);
 void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
 void send_string(const char* str, bool new_line);
-void adc_selftest();
+//void adc_selftest();
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -331,10 +331,10 @@ int main(void)
       {
         HAL_ADCEx_InjectedStop(foc_adc[i]);
         HAL_ADCEx_InjectedStart_IT(foc_adc[i]);
-        break;  // just one callback for half the controller frequenc
       }
     }
   #endif
+
   
   HAL_TIM_Base_Start_IT(&htim3); // Start Servo-Loop
   /* USER CODE END 2 */
@@ -424,20 +424,31 @@ void SystemClock_Config(void)
 void HAL_ADCEx_InjectedConvCpltCallback(ADC_HandleTypeDef* hadc)
 {
   #ifdef USE_FOC
-    if (hadc->Instance == ADC1 || hadc->Instance == ADC4)
+    // Jede Achse nur in jeder zweiten PWM-Periode regeln, A und B abwechselnd
+    static bool turnA = true;   // Achse A in den geraden Perioden
+    static bool turnB = false;  // Achse B in den ungeraden Perioden
+
+    if (hadc->Instance == ADC1)          // Achse A
     {
-      //GPIOA->ODR ^= GPIO_ODR_OD4; // Toggle GPIO PA4 for debug reasons
-      //GPIOA->BSRR = GPIO_BSRR_BS4;  // set GPIO PA4 for debug reasons
+      if (turnA && myAxis_ptr[0] != nullptr)
+      {
+        myAxis_ptr[0]->myCurrent_Control->currentControlLoop();
+      }
+      turnA = !turnA;
 
-      myAxis_ptr[cc_axis]->myCurrent_Control->currentControlLoop();
-      cc_axis = (cc_axis + 1) % MAX_NUM_AXIS;  // jump axis
-
-      //myDR_ptr->run();  //Data Recorder only for debug
-
-      //GPIOA->BSRR = GPIO_BSRR_BR4;  // reset GPIO PA4
+      //myDR_ptr->run();  // Datenrekorder einmal pro PWM-Periode
+    }
+    else if (hadc->Instance == ADC4)     // Achse B
+    {
+      if (turnB && myAxis_ptr[1] != nullptr)
+      {
+        myAxis_ptr[1]->myCurrent_Control->currentControlLoop();
+      }
+      turnB = !turnB;
     }
   #endif
 }
+
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
@@ -492,9 +503,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
       }
       else 
       {
-        #ifdef AXIS1_ENABLED
         myAxis_ptr[axis_to_run]->run();
-        #endif
       }
 		}
 

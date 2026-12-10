@@ -55,7 +55,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	}
 
 	#ifndef SEND_OVER_USB
-		HAL_UART_Receive_DMA(&hlpuart1, rx_buff, 1); //You need to toggle a breakpoint on this line!
+		HAL_UART_Receive_DMA(&hlpuart1, rx_buff, 1); 
 	#endif
 }
 

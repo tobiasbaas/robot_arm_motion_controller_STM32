@@ -792,7 +792,9 @@ Reboot CMD
 bool ComInt_class::reboot(void)
 {
 	send_string("#USER SYSTEM REBOOT",true);
-	HAL_Delay(500);
+	myAxis[0]->myCurrent_Control->myPWM->disableDriver();
+	myAxis[1]->myCurrent_Control->myPWM->disableDriver();
+	//HAL_Delay(500);
 	NVIC_SystemReset();
 	return true;
 }
@@ -924,7 +926,18 @@ bool ComInt_class::qPOS(void)
 	}
 	else
 	{
-		sprintf(str,"%4.5f",this->myAxis[this->myCmd.i_instance]->myPos->mech_position);
+		float position = this->myAxis[this->myCmd.i_instance]->myPos->mech_position;
+
+		#ifdef USE_FOC
+			// im FOC-Betrieb ist angle_rad die tatsaechliche (multiturn) Istposition,
+			// aber nur wenn der Encoder initialisiert wurde
+			if(this->myAxis[this->myCmd.i_instance]->myPos->is_encoder_ready())
+			{
+				position = this->myAxis[this->myCmd.i_instance]->myPos->mt6835_result.angle_rad;
+			}
+		#endif
+
+		sprintf(str,"%4.5f",position);
 		send_string(str,true);
 	}
 
@@ -1181,7 +1194,10 @@ COMMAND READ RECORD TABLE BINARY --> "RTB"
 */
 bool ComInt_class::read_record_table_binary(void)
 {
-	this->myDR->send_data_binary();
+	// binäre Übertragung funktioniert aktuell nur über LPUART-DMA -> anpassen
+	//this->myDR->send_data_binary();
+	send_string("#Binary transmission is currently not functional! Sending ASCII!", true);
+	this->myDR->send_data();
     return true;
 }
 
@@ -1189,13 +1205,78 @@ bool ComInt_class::read_record_table_binary(void)
 bool ComInt_class::stepResponse()
 {
 	this->myDR->trigger_start(this->myCmd.i_instance, DR_TGR_MOV); // start DR
-	this->myAxis[this->myCmd.i_instance]->myCurrent_Control->updateFOCSetpoints(0.0, 1.0);
+	this->myAxis[this->myCmd.i_instance]->myCurrent_Control->updateFOCSetpoints(1.0, 0.0);
 	return true;
 }
 
 bool ComInt_class::resetStep()
 {
 	this->myAxis[this->myCmd.i_instance]->myCurrent_Control->updateFOCSetpoints(0.0, 0.0);
+	return true;
+}
+
+bool ComInt_class::focPosStep()
+{
+	if(this->myCmd.i_instance >= MAX_NUM_AXIS)
+	{
+		ComInt_class::myError->add(COMMAND_MOD, ERR_UNKNOWN_INSTANCE, __FILE__, __LINE__);
+		send_string("#ERROR: No axis instance specified", true);
+		return false;
+	}
+
+	axis_class* axis = this->myAxis[this->myCmd.i_instance];
+
+	if((axis->enabled == false) || (axis->myPid_Pos->servo_on == false))
+	{
+		ComInt_class::myError->add(AXIS_MOD, ERR_AXS_DISABLED, __FILE__, __LINE__);
+		send_string("#ERROR: Axis disabled or servo off", true);
+		return false;
+	}
+
+	#ifdef USE_FOC
+		if(axis->myPos->is_encoder_ready() == false)
+		{
+			ComInt_class::myError->add(ENCODER_MOD, ERR_ENC_INIT_FAILED, __FILE__, __LINE__);
+			send_string("#ERROR: Encoder not ready", true);
+			return false;
+		}
+	#endif
+
+	// default step amplitude [rad]
+	float step = 0.05f;
+	if(this->myCmd.argument[2][0] != 0)
+	{
+		char * p;
+		float value = strtof(&this->myCmd.argument[2][0], & p);
+		if( * p != 0 )	// Address conversion failed
+		{
+			ComInt_class::myError->add(COMMAND_MOD, ERR_VALUE_ERR, __FILE__, __LINE__);
+			send_string("#ERROR: Invalid step amplitude", true);
+			return false;
+		}
+		step = value;
+	}
+
+	// limit to a safe range
+	if(step >  0.2f) step =  0.2f;
+	if(step < -0.2f) step = -0.2f;
+
+	axis->myPid_Pos->foc_pos_step = step;
+
+	this->myDR->trigger_start(this->myCmd.i_instance, DR_TGR_MOV); // start DR
+	return true;
+}
+
+bool ComInt_class::focPosReset()
+{
+	if(this->myCmd.i_instance >= MAX_NUM_AXIS)
+	{
+		ComInt_class::myError->add(COMMAND_MOD, ERR_UNKNOWN_INSTANCE, __FILE__, __LINE__);
+		send_string("#ERROR: No axis instance specified", true);
+		return false;
+	}
+
+	this->myAxis[this->myCmd.i_instance]->myPid_Pos->foc_pos_step = 0.0f;
 	return true;
 }
 

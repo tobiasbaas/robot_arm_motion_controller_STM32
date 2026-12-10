@@ -112,8 +112,8 @@
 #ifdef USE_TEST_MOTOR
 	#undef  AXA_MAX_V
 	#undef  AXB_MAX_V
-	#define AXA_MAX_V	2.4f	// Testmotor: begrenzt Phasenstrom auf ~4 A bei 0,6 Ohm
-	#define AXB_MAX_V	2.4f	// Testmotor: begrenzt Phasenstrom auf ~4 A bei 0,6 Ohm
+	#define AXA_MAX_V	1.8f	// Testmotor: begrenzt Phasenstrom auf ~3 A bei 0,6 Ohm
+	#define AXB_MAX_V	1.8f	// Testmotor: begrenzt Phasenstrom auf ~3 A bei 0,6 Ohm
 #endif
 
 /* Die PHASEFACTOR-Arrays pro Platine sind in set_pwm.cpp definiert (dort je

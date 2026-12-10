@@ -21,7 +21,7 @@ namespace current_control_const
 
 namespace current_sens
 {
-	constexpr float VREF            = 3.3f;       // ADC-Referenz in V (anpassen, falls anders)
+	constexpr float VREF            = 3.0f;       // ADC-Referenz in V (anpassen, falls anders)
 	constexpr float ADC_FS          = 4095.0f;    // 12 Bit
 	constexpr float GAIN            = 20.0f;	  // Verstärkung Strommessung
 	constexpr float R_SHUNT         = 0.010f;     // 10 mOhm
@@ -100,6 +100,7 @@ class current_control_class
 		volatile float i_q_set;		// setpoint for iq current; [A]
 		float rec_id_set;	// for data recorder
 		float rec_iq_set;	// for DR
+		float rec_faultLatched;
 
 		float u_d;
 		float u_q;

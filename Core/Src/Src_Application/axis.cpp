@@ -88,11 +88,26 @@ bool axis_class::refresh_parameter(void)
 }
 
 
+void axis_class::sync_trajectory(void)
+{
+	// Sollwert auf die tatsaechliche Istposition setzen, damit der Regler
+	// beim Einschalten keinen Sprung sieht.
+	#ifdef USE_FOC
+		if (this->myPos->is_encoder_ready())
+		{
+			this->myTrajectory->set_actual(this->myPos->mt6835_result.angle_rad);
+			return;
+		}
+	#endif
+	this->myTrajectory->motion_init();
+}
+
 void axis_class::enable(void)
 {
 	this->enabled = true;								// enable axis in standstill
 
-	this->myTrajectory->motion_init();					// initialize trajectory variables for standstill
+	this->myPid_Pos->reset();							// clear controller state
+	this->sync_trajectory();							// initialize trajectory variables for standstill
 	this->myPid_Pos->servo_on = false;					// set servo off
 
 	this->lag = 0.0f;
@@ -103,7 +118,8 @@ void axis_class::disable(void)
 {
 	this->enabled = false;
 
-	this->myTrajectory->motion_init();					// set trajectory variables for standstill
+	this->myPid_Pos->reset();							// clear controller state
+	this->sync_trajectory();							// set trajectory variables for standstill
 	this->myPid_Pos->servo_on = false;					// set servo off
 
 	if(this->myCurrent_Control != NULL)
@@ -121,41 +137,21 @@ bool axis_class::run(void)
 	#ifdef USE_FOC
 		if (this->myPos->is_encoder_ready())
 		{
-			// FOC 
-			// Setpoints für i_d und i_q berrechnen
-			// Trajectorie berrechnen
-			// Positionsregler
-			// ...
+			const float pos_actual = this->myPos->mt6835_result.angle_rad;	// Istposition, multiturn [rad]
 
-			const float mech_position = myPos->mt6835_result.angle_rad;
-
-			if((this->enabled == true) && (this->myPid_Pos->servo_on == true))
+			if (this->enabled && this->myPid_Pos->servo_on)
 			{
-				if(firstLoop)								// Rampe beim Einschalten auf Istposition synchronisieren
-				{
-					theta_ref = mech_position;
-					firstLoop = false;
-				}
+				ret = this->myTrajectory->calc(); // calculate Trajektory; calculates set position for this cyle from the target position
+				const float pos_set = this->myTrajectory->slowed_target;   // Target position for this control cyle, multible turns [rad]
 
-				theta_ref += this->v_soll * SERVO_AXIS_TIME;                         // 1. Rampe für Sollwert
-				lag = theta_ref - mech_position;            // 2. Vorhalt begrenzen
-				if (lag >  axis_const::LEAD_MAX) lag =  axis_const::LEAD_MAX;
-				if (lag < -axis_const::LEAD_MAX) lag = -axis_const::LEAD_MAX;
-				theta_ref = mech_position + lag;
-
-				// P-Regler
-				float iq_set = kp_iq * lag;                           // 3. P-Regler (kein "*-1", siehe unten)
-				if (iq_set >  axis_const::IQ_MAX) iq_set =  axis_const::IQ_MAX;
-				if (iq_set < -axis_const::IQ_MAX) iq_set = -axis_const::IQ_MAX;
-
-				myCurrent_Control->updateFOCSetpoints(0.0f, iq_set);
+				float iq_set = this->myPid_Pos->PIDrunFOC(pos_actual, pos_set);	// control out limited by iq_max
+				this->myCurrent_Control->updateFOCSetpoints(0.0f, iq_set);
 			}
-			else if(firstLoop == false)						// gerade von aktiv -> inaktiv gewechselt
+			else
 			{
-				// Strom-Sollwert sicher auf 0, Rampe fuer naechstes Einschalten neu synchronisieren
-				myCurrent_Control->updateFOCSetpoints(0.05f, 0.0f);
-				lag = 0.0f;
-				firstLoop = true;
+				this->myPid_Pos->reset();					// clear controller state
+				this->myTrajectory->set_actual(pos_actual);	// Sollwert nachfuehren
+				this->myCurrent_Control->updateFOCSetpoints(0.0f, 0.0f);
 			}
 
 			return ret;

@@ -65,7 +65,7 @@ class ComInt_class
     
         // MÜSSEN APHABETISCH SORTIERT SEIN!!!!!!!
         // CMD-String, command function pinter, description
-        #define MAX_NUM_COMANDS 31
+        #define MAX_NUM_COMANDS 33
         const CMDTAB cmd_tab[MAX_NUM_COMANDS] = 
         {
         	{"APD", &ComInt_class::find_phase, 			"Auto Phase Angle Detection"},
@@ -73,6 +73,8 @@ class ComInt_class
         	{"EAX", &ComInt_class::enable_disable_axis,	"Enable/Disable Axis"},
             {"EXT", &ComInt_class::exit, 				"Exit"},
             {"ERR", &ComInt_class::get_error_list, 		"Get Error List"},
+			{"FPS", &ComInt_class::focPosStep, 			"FOC Position Step (step response)"},
+			{"FPR", &ComInt_class::focPosReset, 		"Reset FOC Position Step"},
 			{"GPL", &ComInt_class::get_parameter_hlp, 	"Get Parameter List"},
             {"GPV", &ComInt_class::get_parameter, 		"Get Parameter Value"},
 			{"GPE", &ComInt_class::get_eeprom_parameter,"Get all Module Parameter from EEPROM"},
@@ -145,6 +147,8 @@ class ComInt_class
 
         bool stepResponse();
         bool resetStep();
+        bool focPosStep();
+        bool focPosReset();
         bool setIdSet();
         bool setIqSet();
         bool getFaultLatch();

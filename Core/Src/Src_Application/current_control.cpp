@@ -1,6 +1,7 @@
 #include "current_control.h"
 #include "axis.h"
 #include "stm32g4xx_hal_adc_ex.h"
+#include "typedefs.h"
 
 current_control_class::current_control_class()
 {
@@ -58,10 +59,10 @@ void current_control_class::init(axis_class* Axis_ptr, parameter_class* myParame
     this->u_alpha = 0.0;		// voltage phase 1/A; [V]
     this->u_beta = 0.0;		// voltage phase 2/B; [V]
 
-	this->ADC_Offset[0] = 0;
-	this->ADC_Offset[1] = 0;
-	this->ADC_Offset[2] = 0;
-	this->ADC_Offset[3] = 0;
+	this->ADC_Offset[0] = 2048; // expected offset
+	this->ADC_Offset[1] = 2048; // expected offset
+	this->ADC_Offset[2] = 2048; // expected offset
+	this->ADC_Offset[3] = 2048; // expected offset
 
 
     // TODO fix
@@ -192,14 +193,16 @@ void current_control_class::currentControlLoop()
         i_q_set = 0.0f;
         return;
     }
-    myAxis->myPos->mt6835_start_read();
+
+    //rec_faultLatched = (float)faultLatched; // Only for DR
 
     if(faultLatched || !myPWM->isDriverEnabled()) return;  
     readADC();
     if(checkOvercurrent()) return;  // Overcurrent protection
 
+    myAxis->myPos->mt6835_start_read();
 
-    this->phi_el =  0.0f;    // for test reasons (static field)
+    //this->phi_el =  0.0f;    // for test reasons (static field)
 
     /*
     // Test angle
@@ -209,14 +212,13 @@ void current_control_class::currentControlLoop()
     this->phi_el = phi_test; 
   
     this->load_angle = myAxis->myPos->get_el_position() - phi_el;
-    /*
+    */
 
-    /*
-    //this->phi_el = myAxis->myPos->get_el_position();
+    
     phi_el = myAxis->myPos->get_el_position();  
     if (phi_el >= 6.2831853f) phi_el -= 6.2831853f;
     else if (phi_el < 0.0f)   phi_el += 6.2831853f;
-    */
+    
 
     parkTransformation(); // Park-Transformation using this->i_alpha and this->i_beta
 
@@ -255,8 +257,9 @@ void current_control_class::updateFOCSetpoints(float id_set, float iq_set)
 
 void current_control_class::readADC(void)
 {
-    bool signPhase1;    // 0 -> '+'; 1 -> '-' 
-    bool signPhase2;    // 0 -> '+'; 1 -> '-' 
+    //bool signPhase1;    // 0 -> '+'; 1 -> '-' 
+    //bool signPhase2;    // 0 -> '+'; 1 -> '-' 
+
 
     if(myPWM->isDriverEnabled())
     {
@@ -311,7 +314,7 @@ float current_control_class::rawToAmps(uint16_t raw, uint16_t offset)
 bool current_control_class::calibrateADC_Offsets(ADC_HandleTypeDef* hadc)
 {
 	constexpr uint32_t CAL_SAMPLES     = 256;     // Average of 256 measurements
-	constexpr uint16_t OFFSET_EXPECTED = 1861;    // 1,5 V / 3,3 V * 4095	
+	constexpr uint16_t OFFSET_EXPECTED = 2048;    // 1,5 V / 3,0 V * 4095	
 	constexpr uint16_t OFFSET_TOL      = 200;     // ≈ ±0,16 V; further away = hardware error or current != 0
 
     uint32_t sum[4] = {0, 0, 0, 0};
@@ -368,6 +371,8 @@ bool current_control_class::checkOvercurrent()
         if (++ocCount >= current_sens::OC_DEBOUNCE) {                 // 
             myPWM->disableDriver();                     // RESET-Pin -> hochohmig
             i_d_set = i_q_set = 0.0f;                   // setpoint to zero 
+            i_alpha = i_beta = 0.0f;                    // internal current value to zero; does not necessarily reflect the actual value
+            i_d = i_q = 0.0f;                           // internal current value to zero; does not necessarily reflect the actual value
             PIController_id.error_mem = PIController_iq.error_mem = 0.0f;
             faultLatched = true;    
 

@@ -49,6 +49,7 @@ class axis_class
         void enable(void);
         void disable(void);
         bool stop_axis(void);
+        void sync_trajectory(void);		// Sollwert auf Istposition nachfuehren
 
 
         uint8_t 					my_instance;

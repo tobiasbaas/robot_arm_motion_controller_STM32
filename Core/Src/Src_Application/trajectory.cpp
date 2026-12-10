@@ -74,9 +74,15 @@ bool trajectory_class::refresh_parameter(void)
 
 void trajectory_class::motion_init(void)
 {
-	// initial values
-	this->setpoint		= this->myAxis->myPos->mech_position;	 
-	this->slowed_target	= this->setpoint;	
+	// initial values; actual position of the (open-loop) stepper
+	this->set_actual(this->myAxis->myPos->mech_position);
+}
+
+void trajectory_class::set_actual(float actual)
+{
+	// Sollwert auf Istposition nachfuehren (z.B. beim Einschalten des Servos)
+	this->setpoint		= actual;
+	this->slowed_target	= actual;
 	this->vel 			= 0.0;
 	this->acc 			= 0.0;
 	this->s_delta 		= 0.0;

@@ -191,7 +191,7 @@ bool data_recorder_class::table_ptr_update(uint16_t id,uint8_t trace)
 					this->rec_table_ptr[trace] = &this->myAxis[recInstance]->myTrajectory->slowed_target;
 					sprintf(&this->table_name[trace][0],"Slowed Target - Axis: %d",recInstance);
 					break;
-		case 3:		// Position Error
+		case 3:		// Position Error FOC
 					this->rec_table_ptr[trace] = &this->myAxis[recInstance]->lag;
 					sprintf(&this->table_name[trace][0],"Position Error - Axis: %d",recInstance);
 					break;
@@ -271,6 +271,16 @@ bool data_recorder_class::table_ptr_update(uint16_t id,uint8_t trace)
 		case 21:	// Lastwinkel
 					this->rec_table_ptr[trace] = &this->myAxis[recInstance]->myCurrent_Control->load_angle;
 					sprintf(&this->table_name[trace][0],"Load Angle - Axis: %d",recInstance);
+					break;
+
+		case 22:	// FOC position setpoint (incl. step response offset)
+					this->rec_table_ptr[trace] = &this->myAxis[recInstance]->myPid_Pos->foc_pos_set;
+					sprintf(&this->table_name[trace][0],"FOC Position Set - Axis: %d",recInstance);
+					break;
+
+		case 23:	// Fault Latch
+					this->rec_table_ptr[trace] = &this->myAxis[recInstance]->myCurrent_Control->rec_faultLatched;
+					sprintf(&this->table_name[trace][0],"Overcurrent Fault Latch Status - Axis: %d",recInstance);
 					break;
 
 		default:	// no data (0.0)
